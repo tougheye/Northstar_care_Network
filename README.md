@@ -125,8 +125,15 @@ A separate local (VS Code) bundle, `Northstar_project`, additionally deploys a d
 
 Deploy via the workspace **Deployments** panel, or see the [DAB docs](https://docs.databricks.com/dev-tools/bundles/workspace-bundles).
 
-## Operational Notes
+## Key Business Decisions
 
-* Bronze streaming tables were originally created with `delta.appendOnly = true`; that property has since been relaxed (`delta.appendOnly = false`, `pipelines.reset.allowed = true`) so full refreshes work. If a legacy table still rejects a full refresh, run a one-time `ALTER TABLE <table> SET TBLPROPERTIES (delta.appendOnly=false)`.
-* NPPES bronze column names contain dots/parentheses (e.g. `…Country_Code_If_outside_U.S.`) — always quote them with backticks or alias on first use.
-* Pipelines run triggered (not continuous); Auto Loader picks up new files in the volumes on each update.
+Decisions made during the build that improved efficiency and reduced compute and operational cost:
+
+* **Triggered pipelines, not continuous** — All pipelines run in triggered mode: compute spins up only when there is an update to process, rather than running around the clock. Auto Loader then picks up only the **new** files in the volumes on each update, so every run processes incremental data instead of re-reading the full landing zones.
+* **Serverless compute with Photon** — Every pipeline runs on serverless compute with Photon; capacity scales with the workload, and Photon accelerates the processing that does run.
+* **Incremental change application instead of full rebuilds** — Silver tables are built with Auto CDC: the exclusions table applies only the latest change per key (`NPI`, `DOB`, `EXCLDATE` — SCD1), and the CMS provider table retains full change history (`Rndrng_NPI`, `HCPCS_Cd`, `Place_Of_Srvc` — SCD2). Changes are applied incrementally as they arrive rather than recomputing whole tables on every run. The provider-compare materialized view likewise refreshes by deduplicating on keys and applying `max_by(..., ingestion_timestamp)` survivorship — not rebuilding from scratch.
+* **Skip-already-ingested API pulls** — The CMS API ingestion notebook checks the bronze table first and only pulls specialties that are not already present. This avoids duplicate API paging, redundant data transfer, and makes table idempotent
+* **Reprocessable bronze instead of immutable bronze** — Bronze streaming tables were originally created with `delta.appendOnly = true`; that property was deliberately relaxed (`delta.appendOnly = false`, `pipelines.reset.allowed = true`) so full refreshes work. Recovering from bad landed data is now a pipeline full refresh over data already in the volumes, rather than re-ingestion from external source systems. (If a legacy table still rejects a full refresh, run a one-time `ALTER TABLE <table> SET TBLPROPERTIES (delta.appendOnly=false)`.)
+* **Quarantine instead of silent drops or pipeline failures** — Expectation rejects null payment amount, specialty, or NPI. Those rows land in a dedicated quarantine table for review rather than being silently dropped, and Auto Loader runs with `cloudFiles.schemaEvolutionMode = rescue` so schema drift is quarantined rather than lost. Bad or drifted data is preserved and can be corrected and reprocessed without re-pulling from source systems.
+* **Automated, repeatable deployment (DAB)** — The `Northstar_DAB` bundle deploys the pipelines to dev and prod targets from version-controlled definitions, making deployments repeatable and removing manual, error-prone environment setup.
+
