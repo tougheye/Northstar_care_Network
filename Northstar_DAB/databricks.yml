@@ -6,22 +6,24 @@ include:
   - resources/*.yml
   - resources/*/*.yml
 
+variables:
+  run_as_user:
+    description: Identity that prod resources run as (user email or service principal), passed with --var at deploy time
+    default: ${workspace.current_user.userName}
+
 targets:
   # The 'dev' target, for development purposes. This target is the default.
   dev:
     mode: development
     default: true
-    workspace:
-      host: https://dbc-38c471d1-00a8.cloud.databricks.com
+    # No host needed: the CLI resolves the workspace from your auth config (DATABRICKS_HOST env var or CLI profile).
 
   # The 'prod' target, used for production deployment.
   prod:
     mode: production
     workspace:
-      host: https://dbc-38c471d1-00a8.cloud.databricks.com
-      # We always use /Users/mkamin.6696@gmail.com for all resources to make sure we only have a single copy.
-      root_path: /Users/mkamin.6696@gmail.com/.bundle/${bundle.name}/${bundle.target}
+      root_path: /Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
     run_as:
-      # This runs as mkamin.6696@gmail.com in production. We could also use a service principal here,
+      # use the service principle
       # see https://docs.databricks.com/dev-tools/bundles/permissions.html.
-      user_name: mkamin.6696@gmail.com
+      user_name: ${var.run_as_user}
