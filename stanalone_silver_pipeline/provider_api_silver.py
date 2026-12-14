@@ -20,8 +20,8 @@ def providers_typed():
     for c in DOUBLE_COLS:
         df = df.withColumn(c, F.expr(f"try_cast({c} AS DOUBLE)"))
     return (
-        df.withColumn("_ingest_date", F.col("_ingest_date").cast("date"))
-          .withColumn("_ingest_time", F.col("_ingest_time").cast("timestamp"))
+        df.withColumn("_ingestion_date", F.col("_ingestion_date").cast("date"))
+          .withColumn("_ingestion_time", F.col("_ingestion_time").cast("timestamp"))
     )
 
 dp.create_streaming_table(
@@ -46,6 +46,6 @@ dp.create_auto_cdc_flow(
     target=f"{SILVER}.silver_providers",
     source="providers_typed",
     keys=["Rndrng_NPI", "HCPCS_Cd", "Place_Of_Srvc"],
-    sequence_by="_ingest_time",
-    stored_as_scd_type=2,
+    sequence_by="_ingestion_time",
+    stored_as_scd_type=2,                   
 )

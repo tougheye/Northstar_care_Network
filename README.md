@@ -1,6 +1,9 @@
 # Northstar Care Network — Provider Data Platform
 
-A Databricks-based data platform that builds an analytical view of healthcare providers for the Northstar Care Network: drug-manufacturer payment transparency data (Open Payments-style), CMS Medicare provider utilization and comparison datasets, the NPPES NPI registry, excluded-individual (LEIE-style) lists, and ZCTA 2020 census geography.
+A Databricks-based experimental data platform that intends to solve a business problem of identifying provider records that warrant prioritized compliance review because public
+financial-relationship disclosures and provider-directory attributes have changed, are incomplete, or are
+unusually concentrated. The platform converts public CMS Open Payments and NPPES provider-registry
+snapshots into governed, versioned Delta tables. In the next step, the project intends to flag doctors included in the HHS OIG List of Excluded Individuals and Entities in a Power BI review-prioritization dashboard so that they are easily identifiable to the provider's compliance and credentialing teams. 
 
 The project follows a **medallion architecture** (bronze → silver → gold) on Unity Catalog, built with serverless **Lakeflow Spark Declarative Pipelines (SDP)**, Auto Loader ingestion from UC volumes, the data.cms.gov REST API, and a **Declarative Automation Bundle (DAB)** for deployment.
 
